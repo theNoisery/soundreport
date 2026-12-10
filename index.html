@@ -25,6 +25,8 @@
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
 button,input,textarea,select{font:inherit;color:inherit}
+select{-webkit-appearance:none;appearance:none;padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23999' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+.pk{display:contents}.oth{margin-top:6px}
 input,textarea,select{font-size:16px;background:var(--field);border:1px solid transparent;border-radius:10px;padding:10px 12px;width:100%;min-height:44px}
 input:focus,textarea:focus{outline:2px solid var(--red);outline-offset:0}
 button{min-height:44px;border:0;border-radius:12px;padding:0 16px;background:var(--field);cursor:pointer;font-weight:600}
@@ -54,7 +56,7 @@ button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
   .empty svg{width:140px;height:auto;margin-bottom:12px}
   h2{font-size:15px;color:var(--mut);margin:28px 0 10px;font-weight:600}
   .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  label{display:block;font-size:13px;color:var(--mut)}label input,label textarea{margin-top:4px;color:var(--ink)}
+  label{display:block;font-size:13px;color:var(--mut)}label input,label textarea,label select{margin-top:4px;color:var(--ink)}
   .row{display:flex;gap:8px;flex-wrap:wrap}
   .note{font-size:13px;color:var(--mut)}
   </style>
@@ -180,8 +182,20 @@ button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 const KEY='noisery-soundreport-v1';
 const TAGS=[['SS','Second sticks'],['HS','Head slate'],['TS','Tail slate'],['NS','No slate'],['IC','Incorrectly called'],['DT','Don’t transfer'],['WT','Wild track'],['GS','Good for sound'],['NG','No good for sound'],['CN','Camera noise'],['GT','Guide track'],['BG','Background'],['WL','Wild line'],['FX','Sound F/X'],['MOS','Mit out sound']];
 const BAD=['NG','CN','DT','IC'];
-const HF=[['title','Title / Prod',1],['mixer','Mixer'],['contact','Contact'],['recorder','Recorder'],['location','Location'],['date','Date / Day'],['sr','SR / BD'],['tc','Time code'],['ref','Ref level'],['fmt','File format'],['cf','CF #'],['roll','Roll #'],['sheet','Sheet #']];
-const PF=[['mixer','Mixer'],['contact','Contact'],['recorder','Recorder'],['sr','SR / BD'],['tc','Time code'],['ref','Ref level'],['fmt','File format'],['trnames','Track contents (comma separated)']];
+const HF=[['title','Title / Prod',1],['mixer','Mixer'],['contact','Contact'],['recorder','Recorder'],['location','Location'],['date','Date / Day'],['sr','SR / BD'],['tc','Frame rate'],['ref','Ref level'],['fmt','File format'],['cf','CF #'],['roll','Roll #'],['sheet','Sheet #']];
+const PF=[['mixer','Mixer'],['contact','Contact'],['recorder','Recorder'],['sr','SR / BD'],['tc','Frame rate'],['ref','Ref level'],['fmt','File format'],['trnames','Track contents (comma separated)']];
+const OPT={sr:['44.1k','48k','48.048k','88.2k','96k','192k'],bd:['16bit','24bit','32bit float'],
+  tc:['23.976','24','25','29.97','29.97 DF','30','30 DF','47.952','48','50','59.94','59.94 DF','60'],
+  fmt:['WAV poly','WAV mono','WAV poly + mono mix','MP3','AIFF']};
+const PICK={sr:[['sr','Sample rate'],['bd','Bit depth']],tc:[['tc','Frame rate']],fmt:[['fmt','File format']]};
+function pickHTML(f,val){const vals=f==='sr'?String(val||'').split(/\s*\/\s*/):[String(val||'')];
+  return `<div class="pk" data-f="${f}">`+PICK[f].map(([k,l],i)=>{const v=(vals[i]||'').trim(),o=OPT[k],oth=v!==''&&!o.includes(v);
+    return `<label>${l}<select data-part>${v===''?'<option value="" selected>—</option>':''}${o.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}<option value="__o" ${oth?'selected':''}>Other…</option></select><input class="oth ${oth?'':'hide'}" data-other value="${oth?esc(v):''}" placeholder="Type ${l.toLowerCase()}" aria-label="Other ${l.toLowerCase()}"></label>`}).join('')+'</div>'}
+function readPick(e,target,after){const pk=e.target.closest('.pk');if(!pk)return false;
+  const parts=[...pk.querySelectorAll('label')].map(lb=>{const sel=lb.querySelector('select'),inp=lb.querySelector('input');const o=sel.value==='__o';inp.classList.toggle('hide',!o);
+    if(o&&e.type==='change'&&e.target===sel)inp.focus();return o?inp.value.trim():sel.value});
+  target[pk.dataset.f]=parts.join(' / ');save();after&&after();return true}
+const field=(k,l,v,attr,cls)=>PICK[k]?pickHTML(k,v):`<label class="${cls||''}">${l}<input ${attr}="${k}" value="${esc(v)}"></label>`;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -203,14 +217,14 @@ function renderHome(){
   const L=$('repList');
   if(!S.reports.length){L.innerHTML=`<div class="empty"><svg viewBox="0 0 140 100" aria-hidden="true"><rect x="30" y="8" width="80" height="88" rx="6" fill="var(--card)" stroke="var(--line)" stroke-width="2"/><rect x="55" y="2" width="30" height="12" rx="3" fill="var(--mut)"/>${[30,44,58,72].map(y=>`<line x1="40" x2="100" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width="2"/>`).join('')}<circle cx="48" cy="51" r="7" fill="none" stroke="var(--red)" stroke-width="2.5"/></svg><div>No reports yet.<br>Tap <b>New report</b> at the start of your shoot day.</div></div>`;}
   else L.innerHTML=[...S.reports].sort((a,b)=>b.created-a.created).map(r=>`<div class="rep"><div class="m" data-open="${esc(r.id)}"><b>${esc(r.h.title||'Untitled')}</b><small>${esc(r.h.date)}${r.h.roll?' · Roll '+esc(r.h.roll):''} · ${r.takes.length} take${r.takes.length==1?'':'s'}</small></div><button class="ghost" data-del="${esc(r.id)}" aria-label="Delete report">✕</button></div>`).join('');
-  $('profGrid').innerHTML=PF.map(([k,l])=>`<label class="${k==='trnames'?'full':''}">${l}<input data-p="${k}" value="${esc(S.profile[k])}"></label>`).join('');
+  $('profGrid').innerHTML=PF.map(([k,l])=>field(k,l,S.profile[k],'data-p',k==='trnames'?'full':'')).join('');
 }
 $('repList').addEventListener('click',e=>{
   const o=e.target.closest('[data-open]'),d=e.target.closest('[data-del]');
   if(o){S.cur=o.dataset.open;save();openReport()}
   if(d){const i=S.reports.findIndex(r=>r.id===d.dataset.del);const [gone]=S.reports.splice(i,1);save();renderHome();toast('Report deleted',()=>{S.reports.splice(i,0,gone);save();renderHome()})}
 });
-$('profGrid').addEventListener('input',e=>{const k=e.target.dataset.p;if(k){S.profile[k]=e.target.value;save()}});
+['input','change'].forEach(t=>$('profGrid').addEventListener(t,e=>{if(readPick(e,S.profile))return;const k=e.target.dataset.p;if(k){S.profile[k]=e.target.value;save()}}));
 $('newBtn').onclick=()=>{
   const p=S.profile,prev=[...S.reports].sort((a,b)=>b.created-a.created)[0];
   const names=String(p.trnames||'').split(',').map(s=>s.trim()).filter(Boolean);
@@ -224,13 +238,13 @@ $('newBtn').onclick=()=>{
 function openReport(isNew){
   const r=R();if(!r)return;
   $('home').classList.add('hide');$('report').classList.remove('hide');
-  $('hdGrid').innerHTML=HF.map(([k,l,f])=>`<label class="${f?'full':''}">${l}<input data-h="${k}" value="${esc(r.h[k])}"></label>`).join('');
+  $('hdGrid').innerHTML=HF.map(([k,l,f])=>field(k,l,r.h[k],'data-h',f?'full':'')).join('');
   $('ntr').value=r.ntr;$('cmt').value=r.cmt||'';
   $('hdBox').open=!!isNew;
   freshEntry();renderTakes();sumHead();window.scrollTo(0,0);
 }
 function sumHead(){const r=R();$('rTitle').textContent=r.h.title||'Untitled';$('hdSum').textContent=[r.h.date,r.h.roll&&'Roll '+r.h.roll,r.h.tc&&r.h.tc+' fps'].filter(Boolean).join(' · ')}
-$('hdGrid').addEventListener('input',e=>{const k=e.target.dataset.h;if(k){R().h[k]=e.target.value;save();sumHead()}});
+['input','change'].forEach(t=>$('hdGrid').addEventListener(t,e=>{if(readPick(e,R().h,sumHead))return;const k=e.target.dataset.h;if(k){R().h[k]=e.target.value;save();sumHead()}}));
 $('cmt').oninput=e=>{R().cmt=e.target.value;save()};
 $('ntr').oninput=e=>{const n=Math.min(16,Math.max(1,+e.target.value||1));R().ntr=n;save();if(E)E.tr.length=n;drawTracks();renderTakes()};
 $('backBtn').onclick=()=>{S.cur=null;save();$('report').classList.add('hide');$('home').classList.remove('hide');renderHome();window.scrollTo(0,0)};
