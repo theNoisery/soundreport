@@ -118,7 +118,7 @@ button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
   .chip{flex:none;min-height:36px;padding:0 11px;border-radius:18px;font-size:14px;font-weight:700;background:var(--field);border:1px solid transparent}
   .chip.on{background:var(--ink);color:var(--bg)}
   .trs{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px}
-  .trs label{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--mut)}.trs input{min-height:38px;padding:6px 10px;font-size:16px}
+  .trs{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))!important}.trs label{display:grid;grid-template-columns:14px minmax(0,1fr);align-items:center;gap:4px 6px;font-size:13px;font-weight:700;color:var(--mut)}.trs input,.trs select{min-height:40px;padding:6px 30px 6px 10px;font-size:16px;color:var(--ink);background-position:right 10px center}.trs input{padding-right:10px;grid-column:2}
   .acts{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
   .acts button{min-height:50px;font-size:17px}
   .tgl{font-size:13px;color:var(--mut);background:none;min-height:30px;padding:0;text-align:left}
@@ -267,12 +267,21 @@ function fillEntry(){
   $('actsNew').classList.toggle('hide',!!editId);$('actsEdit').classList.toggle('hide',!editId);
   drawTracks();sizePanel();
 }
+const MICS=['Boom','Lav','Plant','Hydrophone'];
+const mbase=v=>{const m=String(v||'').trim().match(/^(boom|lav|plant|hydrophone)(?:\s*\d+)?$/i);return m?MICS.find(x=>x.toLowerCase()===m[1].toLowerCase()):null};
+function renum(tr){const c={},k={};tr.forEach(v=>{const b=mbase(v);if(b)c[b]=(c[b]||0)+1});
+  return tr.map(v=>{const b=mbase(v);if(!b)return v;if(c[b]<2)return b;k[b]=(k[b]||0)+1;return b+' '+k[b]})}
+function trackHTML(i,v){const b=mbase(v),oth=!b&&v!=='',open=oth||E.otherOpen===i;
+  return `<label>${i+1}<select data-ts="${i}" aria-label="Track ${i+1} microphone"><option value="" ${!b&&!open?'selected':''}>—</option>${MICS.map(m=>`<option ${m===b?'selected':''}>${m}</option>`).join('')}<option value="__o" ${open&&!b?'selected':''}>Other…</option></select><input class="${open&&!b?'':'hide'}" data-tr="${i}" value="${oth?esc(v):''}" placeholder="Mic name" aria-label="Track ${i+1} custom name"></label>`}
 function tglText(){$('trTgl').textContent=`Tracks ${$('trs').classList.contains('hide')?'▸':'▾'}  `+trLine(E.tr)}
 function drawTracks(){const n=Math.min(16,Math.max(1,+E.trk||E.tr.length||1)),old=E.tr.length,r=R();
   E.tr.length=n;for(let i=old;i<n;i++)E.tr[i]=r.trn[i]||'';
-  $('trs').innerHTML=Array.from({length:n},(_,i)=>`<label>${i+1}<input data-tr="${i}" value="${esc(E.tr[i]||'')}" placeholder="${['Lav 1','Lav 2','Boom','Plant','Mix L','Mix R'][i]||'Track '+(i+1)}" aria-label="Track ${i+1} name"></label>`).join('');tglText();sizePanel()}
-$('trTgl').onclick=()=>{$('trs').classList.toggle('hide');drawTracks()};
-$('trs').addEventListener('input',e=>{E.tr[+e.target.dataset.tr]=e.target.value;tglText()});
+  $('trs').innerHTML=Array.from({length:n},(_,i)=>trackHTML(i,E.tr[i]||'')).join('');tglText();sizePanel()}
+$('trTgl').onclick=()=>{E.otherOpen=null;$('trs').classList.toggle('hide');drawTracks()};
+$('trs').addEventListener('input',e=>{if(e.target.dataset.tr===undefined)return;E.tr[+e.target.dataset.tr]=e.target.value;tglText()});
+$('trs').addEventListener('change',e=>{const i=e.target.dataset.ts;if(i===undefined)return;const v=e.target.value;
+  if(v==='__o'){E.otherOpen=+i;E.tr[+i]='';E.tr=renum(E.tr);drawTracks();$('trs').querySelector(`[data-tr="${i}"]`).focus();return}
+  E.otherOpen=null;E.tr[+i]=v;E.tr=renum(E.tr);drawTracks()});
 $('eScene').oninput=e=>E.scene=e.target.value.toUpperCase();
 $('eTake').oninput=e=>E.take=e.target.value;
 $('eTrk').oninput=e=>{const v=e.target.value;if(v==='')return;const n=Math.min(16,Math.max(1,+v||1));const grew=n>E.tr.length;E.trk=String(n);drawTracks();
