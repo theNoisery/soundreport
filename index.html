@@ -186,7 +186,7 @@ const PF=[['mixer','Mixer'],['contact','Contact'],['recorder','Recorder'],['sr',
 const OPT={sr:['44.1k','48k','48.048k','88.2k','96k','192k'],bd:['16bit','24bit','32bit float'],
   tc:['23.976','24','25','29.97','29.97 DF','30','30 DF','47.952','48','50','59.94','59.94 DF','60'],
   fmt:['WAV poly','WAV mono','WAV poly + mono mix','MP3','AIFF'],
-  recorder:['Zoom H6','Tascam Portacapture X8','Sound Devices MixPre-3','Sound Devices MixPre-6']};
+  recorder:['Zoom H6','Zoom F6','Zoom F8n','Tascam Portacapture X8','Sound Devices MixPre-3','Sound Devices MixPre-6']};
 const PICK={sr:[['sr','Sample rate'],['bd','Bit depth']],tc:[['tc','Frame rate']],fmt:[['fmt','File format',1]],recorder:[['recorder','Recorder',1]]};
 function pickHTML(f,val){const vals=f==='sr'?String(val||'').split(/\s*\/\s*/):[String(val||'')];
   return `<div class="pk" data-f="${f}">`+PICK[f].map(([k,l,full],i)=>{const v=(vals[i]||'').trim(),o=OPT[k],oth=v!==''&&!o.includes(v);
