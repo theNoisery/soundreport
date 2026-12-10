@@ -181,15 +181,16 @@ button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 const KEY='noisery-soundreport-v1';
 const TAGS=[['SS','Second sticks'],['HS','Head slate'],['TS','Tail slate'],['NS','No slate'],['IC','Incorrectly called'],['DT','Don’t transfer'],['WT','Wild track'],['GS','Good for sound'],['NG','No good for sound'],['CN','Camera noise'],['GT','Guide track'],['BG','Background'],['WL','Wild line'],['FX','Sound F/X'],['MOS','Mit out sound']];
 const BAD=['NG','CN','DT','IC'];
-const HF=[['title','Title / Prod',1],['mixer','Mixer'],['contact','Contact'],['recorder','Recorder'],['date','Date / Day'],['location','Location',1],['sr','SR / BD'],['tc','Frame rate'],['ref','Ref level'],['fmt','File format'],['cf','CF #'],['roll','Roll #'],['sheet','Sheet #']];
+const HF=[['title','Title / Prod',1],['mixer','Mixer'],['contact','Contact'],['recorder','Recorder'],['location','Location',1],['date','Date / Day'],['sr','SR / BD'],['tc','Frame rate'],['fmt','File format'],['ref','Ref level'],['cf','CF #'],['roll','Roll #'],['sheet','Sheet #']];
 const PF=[['mixer','Mixer'],['contact','Contact'],['recorder','Recorder'],['sr','SR / BD'],['tc','Frame rate'],['ref','Ref level'],['fmt','File format'],['trnames','Default track names, in order (comma separated)']];
 const OPT={sr:['44.1k','48k','48.048k','88.2k','96k','192k'],bd:['16bit','24bit','32bit float'],
   tc:['23.976','24','25','29.97','29.97 DF','30','30 DF','47.952','48','50','59.94','59.94 DF','60'],
-  fmt:['WAV poly','WAV mono','WAV poly + mono mix','MP3','AIFF']};
-const PICK={sr:[['sr','Sample rate'],['bd','Bit depth']],tc:[['tc','Frame rate']],fmt:[['fmt','File format']]};
+  fmt:['WAV poly','WAV mono','WAV poly + mono mix','MP3','AIFF'],
+  recorder:['Zoom H6','Tascam Portacapture X8','Sound Devices MixPre-3','Sound Devices MixPre-6']};
+const PICK={sr:[['sr','Sample rate'],['bd','Bit depth']],tc:[['tc','Frame rate']],fmt:[['fmt','File format',1]],recorder:[['recorder','Recorder',1]]};
 function pickHTML(f,val){const vals=f==='sr'?String(val||'').split(/\s*\/\s*/):[String(val||'')];
-  return `<div class="pk" data-f="${f}">`+PICK[f].map(([k,l],i)=>{const v=(vals[i]||'').trim(),o=OPT[k],oth=v!==''&&!o.includes(v);
-    return `<label>${l}<select data-part>${v===''?'<option value="" selected>—</option>':''}${o.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}<option value="__o" ${oth?'selected':''}>Other…</option></select><input class="oth ${oth?'':'hide'}" data-other value="${oth?esc(v):''}" placeholder="Type ${l.toLowerCase()}" aria-label="Other ${l.toLowerCase()}"></label>`}).join('')+'</div>'}
+  return `<div class="pk" data-f="${f}">`+PICK[f].map(([k,l,full],i)=>{const v=(vals[i]||'').trim(),o=OPT[k],oth=v!==''&&!o.includes(v);
+    return `<label class="${full?'full':''}">${l}<select data-part>${v===''?'<option value="" selected>—</option>':''}${o.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}<option value="__o" ${oth?'selected':''}>Other…</option></select><input class="oth ${oth?'':'hide'}" data-other value="${oth?esc(v):''}" placeholder="Type ${l.toLowerCase()}" aria-label="Other ${l.toLowerCase()}"></label>`}).join('')+'</div>'}
 function readPick(e,target,after){const pk=e.target.closest('.pk');if(!pk)return false;
   const parts=[...pk.querySelectorAll('label')].map(lb=>{const sel=lb.querySelector('select'),inp=lb.querySelector('input');const o=sel.value==='__o';inp.classList.toggle('hide',!o);
     if(o&&e.type==='change'&&e.target===sel)inp.focus();return o?inp.value.trim():sel.value});
