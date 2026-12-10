@@ -97,7 +97,6 @@ button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
     <details class="hd" id="hdBox"><summary>Report header <span id="hdSum"></span></summary>
       <div class="grid" id="hdGrid"></div>
       <div class="grid" style="margin-top:10px">
-        <label>Tracks<input id="ntr" type="number" min="1" max="16" inputmode="numeric"></label>
         <label class="full">Comments / instructions<textarea id="cmt" rows="2"></textarea></label>
       </div>
     </details>
@@ -119,7 +118,7 @@ button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
   .chip{flex:none;min-height:36px;padding:0 11px;border-radius:18px;font-size:14px;font-weight:700;background:var(--field);border:1px solid transparent}
   .chip.on{background:var(--ink);color:var(--bg)}
   .trs{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px}
-  .trs input{min-height:38px;padding:6px 10px;font-size:16px}
+  .trs label{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--mut)}.trs input{min-height:38px;padding:6px 10px;font-size:16px}
   .acts{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
   .acts button{min-height:50px;font-size:17px}
   .tgl{font-size:13px;color:var(--mut);background:none;min-height:30px;padding:0;text-align:left}
@@ -130,7 +129,7 @@ button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
       <div class="r1">
         <label><span class="lbl">Scene</span><input id="eScene" autocapitalize="characters" autocomplete="off" placeholder="8C"></label>
         <div><span class="lbl">Take</span><div class="stp"><button type="button" id="tMinus" aria-label="Take minus one">−</button><input id="eTake" inputmode="numeric" autocomplete="off"><button type="button" id="tPlus" aria-label="Take plus one">+</button></div></div>
-        <label><span class="lbl">Trk #</span><input id="eTrk" autocomplete="off"></label>
+        <label><span class="lbl">Trk #</span><input id="eTrk" type="number" min="1" max="16" inputmode="numeric" autocomplete="off"></label>
         <button type="button" class="circ" id="eCirc" aria-pressed="false" title="Circle take">Circle</button>
       </div>
       <input id="eNotes" placeholder="Notes — airplane, kids, MOS…" autocomplete="off">
@@ -183,7 +182,7 @@ const KEY='noisery-soundreport-v1';
 const TAGS=[['SS','Second sticks'],['HS','Head slate'],['TS','Tail slate'],['NS','No slate'],['IC','Incorrectly called'],['DT','Don’t transfer'],['WT','Wild track'],['GS','Good for sound'],['NG','No good for sound'],['CN','Camera noise'],['GT','Guide track'],['BG','Background'],['WL','Wild line'],['FX','Sound F/X'],['MOS','Mit out sound']];
 const BAD=['NG','CN','DT','IC'];
 const HF=[['title','Title / Prod',1],['mixer','Mixer'],['contact','Contact'],['recorder','Recorder'],['date','Date / Day'],['location','Location',1],['sr','SR / BD'],['tc','Frame rate'],['ref','Ref level'],['fmt','File format'],['cf','CF #'],['roll','Roll #'],['sheet','Sheet #']];
-const PF=[['mixer','Mixer'],['contact','Contact'],['recorder','Recorder'],['sr','SR / BD'],['tc','Frame rate'],['ref','Ref level'],['fmt','File format'],['trnames','Track contents (comma separated)']];
+const PF=[['mixer','Mixer'],['contact','Contact'],['recorder','Recorder'],['sr','SR / BD'],['tc','Frame rate'],['ref','Ref level'],['fmt','File format'],['trnames','Default track names, in order (comma separated)']];
 const OPT={sr:['44.1k','48k','48.048k','88.2k','96k','192k'],bd:['16bit','24bit','32bit float'],
   tc:['23.976','24','25','29.97','29.97 DF','30','30 DF','47.952','48','50','59.94','59.94 DF','60'],
   fmt:['WAV poly','WAV mono','WAV poly + mono mix','MP3','AIFF']};
@@ -243,20 +242,22 @@ function openReport(isNew){
   const r=R();if(!r)return;
   $('home').classList.add('hide');$('report').classList.remove('hide');
   $('hdGrid').innerHTML=HF.map(([k,l,f])=>field(k,l,r.h[k],'data-h',f?'full':'')).join('');
-  $('ntr').value=r.ntr;$('cmt').value=r.cmt||'';
+  $('cmt').value=r.cmt||'';
   $('hdBox').open=!!isNew;
   freshEntry();renderTakes();sumHead();window.scrollTo(0,0);
 }
 function sumHead(){const r=R();$('rTitle').textContent=r.h.title||'Untitled';$('hdSum').textContent=[r.h.date,r.h.roll&&'Roll '+r.h.roll,r.h.tc&&r.h.tc+' fps'].filter(Boolean).join(' · ')}
 ['input','change'].forEach(t=>$('hdGrid').addEventListener(t,e=>{if(readPick(e,R().h,sumHead)||readLoc(e,R().h,sumHead))return;const k=e.target.dataset.h;if(k){R().h[k]=e.target.value;save();sumHead()}}));
 $('cmt').oninput=e=>{R().cmt=e.target.value;save()};
-$('ntr').oninput=e=>{const n=Math.min(16,Math.max(1,+e.target.value||1));R().ntr=n;save();if(E)E.tr.length=n;drawTracks();renderTakes()};
 $('backBtn').onclick=()=>{S.cur=null;save();$('report').classList.add('hide');$('home').classList.remove('hide');renderHome();window.scrollTo(0,0)};
 
 function lastTake(){const t=R().takes;return t[t.length-1]}
+const cnt=t=>Math.min(16,Math.max(1,+t.trk||t.tr.length||1));
+const ntr=r=>Math.max(1,...r.takes.map(cnt));
+const trLine=tr=>tr.map((v,i)=>`${i+1} ${v||'—'}`).join(' · ');
 function freshEntry(){
   const r=R(),l=lastTake();
-  E={scene:l?l.scene:'',take:l?(+l.take||0)+1:1,trk:l?l.trk:'',notes:'',tags:[],circ:false,tr:l?[...l.tr]:Array.from({length:r.ntr},(_,i)=>r.trn[i]||'')};
+  E={scene:l?l.scene:'',take:l?(+l.take||0)+1:1,trk:l?String(cnt(l)):String(r.ntr||2),notes:'',tags:[],circ:false,tr:l?[...l.tr]:Array.from({length:r.ntr||2},(_,i)=>r.trn[i]||'')};
   editId=null;fillEntry();
 }
 function fillEntry(){
@@ -266,12 +267,17 @@ function fillEntry(){
   $('actsNew').classList.toggle('hide',!!editId);$('actsEdit').classList.toggle('hide',!editId);
   drawTracks();sizePanel();
 }
-function drawTracks(){const n=R().ntr;E.tr.length=n;$('trs').innerHTML=Array.from({length:n},(_,i)=>`<input data-tr="${i}" value="${esc(E.tr[i])}" placeholder="Track ${i+1}" aria-label="Track ${i+1}">`).join('');$('trTgl').textContent=`Tracks ${$('trs').classList.contains('hide')?'▸':'▾'}  `+E.tr.map(v=>v||'—').join(' / ');sizePanel()}
+function tglText(){$('trTgl').textContent=`Tracks ${$('trs').classList.contains('hide')?'▸':'▾'}  `+trLine(E.tr)}
+function drawTracks(){const n=Math.min(16,Math.max(1,+E.trk||E.tr.length||1)),old=E.tr.length,r=R();
+  E.tr.length=n;for(let i=old;i<n;i++)E.tr[i]=r.trn[i]||'';
+  $('trs').innerHTML=Array.from({length:n},(_,i)=>`<label>${i+1}<input data-tr="${i}" value="${esc(E.tr[i]||'')}" placeholder="${['Lav 1','Lav 2','Boom','Plant','Mix L','Mix R'][i]||'Track '+(i+1)}" aria-label="Track ${i+1} name"></label>`).join('');tglText();sizePanel()}
 $('trTgl').onclick=()=>{$('trs').classList.toggle('hide');drawTracks()};
-$('trs').addEventListener('input',e=>{E.tr[+e.target.dataset.tr]=e.target.value;$('trTgl').textContent='Tracks ▾  '+E.tr.map(v=>v||'—').join(' / ')});
+$('trs').addEventListener('input',e=>{E.tr[+e.target.dataset.tr]=e.target.value;tglText()});
 $('eScene').oninput=e=>E.scene=e.target.value.toUpperCase();
 $('eTake').oninput=e=>E.take=e.target.value;
-$('eTrk').oninput=e=>E.trk=e.target.value;
+$('eTrk').oninput=e=>{const v=e.target.value;if(v==='')return;const n=Math.min(16,Math.max(1,+v||1));const grew=n>E.tr.length;E.trk=String(n);drawTracks();
+  if(grew){$('trs').classList.remove('hide');tglText();const ins=$('trs').querySelectorAll('input');ins[ins.length-1].focus()}};
+$('eTrk').onblur=e=>{e.target.value=E.trk};
 $('eNotes').oninput=e=>E.notes=e.target.value;
 $('eNotes').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();(editId?$('saveBtn'):$('logBtn')).click()}};
 $('tPlus').onclick=()=>{E.take=(+E.take||0)+1;$('eTake').value=E.take};
@@ -283,11 +289,11 @@ function nextScene(s){s=String(s||'').trim().toUpperCase();if(!s)return'';const 
   if(m){let c=m[2].charCodeAt(0)+1;while(c===73||c===79)c++;return c>90?m[1]+'AA':m[1]+String.fromCharCode(c)}return s+'A'}
 $('nextScene').onclick=()=>{E.scene=nextScene(E.scene);E.take=1;E.notes='';E.tags=[];E.circ=false;fillEntry();$('eScene').focus()};
 
-function snapshot(){return{scene:E.scene.trim(),take:String(E.take).trim(),trk:E.trk.trim(),notes:E.notes.trim(),tags:[...E.tags],circ:E.circ,tr:[...E.tr].map(v=>v||'')}}
+function snapshot(){return{scene:E.scene.trim(),take:String(E.take).trim(),trk:String(E.trk).trim(),notes:E.notes.trim(),tags:[...E.tags],circ:E.circ,tr:[...E.tr].map(v=>v||'')}}
 $('logBtn').onclick=()=>{
   if(!E.scene.trim()){toast('Add a scene number first');$('eScene').focus();return}
   const t=Object.assign(snapshot(),{id:uid(),at:Date.now()});R().takes.push(t);save();
-  const keep={scene:t.scene,trk:t.trk,tr:t.tr};freshEntry();Object.assign(E,keep);fillEntry();renderTakes(true);
+  const keep={scene:t.scene,trk:t.trk,tr:[...t.tr]};freshEntry();Object.assign(E,keep);fillEntry();renderTakes(true);
   toast(`Logged ${t.scene} / ${t.take}`);
 };
 $('saveBtn').onclick=()=>{const r=R(),i=r.takes.findIndex(t=>t.id===editId);if(i>=0)Object.assign(r.takes[i],snapshot());save();freshEntry();renderTakes()};
@@ -300,13 +306,13 @@ function renderTakes(scroll){
     if(t.scene!==prev){html+=`<li class="sc">SCENE ${esc(t.scene)}</li>`;prev=t.scene}
     const tags=t.tags.map(k=>`<span class="tg ${BAD.includes(k)?'bad':''}">${esc(k)}</span>`).join('');
     const tm=t.at?new Date(t.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'';
-    html+=`<li class="tk ${t.id===editId?'ed':''}" data-id="${esc(t.id)}"><div class="num ${t.circ?'c':''}">${esc(t.take)}</div><div class="n">${tags}${esc(t.notes)}</div><div class="x">${t.trk?`<span>Trk ${esc(t.trk)}</span>`:''}<span>${t.tr.slice(0,r.ntr).map(esc).join(' / ')}</span><span>${tm}</span></div></li>`;
+    html+=`<li class="tk ${t.id===editId?'ed':''}" data-id="${esc(t.id)}"><div class="num ${t.circ?'c':''}">${esc(t.take)}</div><div class="n">${tags}${esc(t.notes)}</div><div class="x"><span>${esc(trLine(t.tr.slice(0,cnt(t))))}</span><span>${tm}</span></div></li>`;
   });
   $('takes').innerHTML=html;$('noTakes').classList.toggle('hide',r.takes.length>0);
   if(scroll){const last=$('takes').lastElementChild;last&&last.scrollIntoView({block:'end',behavior:'smooth'})}
 }
 $('takes').addEventListener('click',e=>{const li=e.target.closest('[data-id]');if(!li)return;const t=R().takes.find(x=>x.id===li.dataset.id);
-  editId=t.id;E={scene:t.scene,take:t.take,trk:t.trk,notes:t.notes,tags:[...t.tags],circ:t.circ,tr:[...t.tr]};fillEntry();renderTakes()});
+  editId=t.id;E={scene:t.scene,take:t.take,trk:String(cnt(t)),notes:t.notes,tags:[...t.tags],circ:t.circ,tr:[...t.tr]};fillEntry();renderTakes()});
 
 function sizePanel(){requestAnimationFrame(()=>{const h=$('panel').offsetHeight;document.documentElement.style.setProperty('--panelH',h+16+'px')})}
 window.addEventListener('resize',sizePanel);
@@ -315,8 +321,8 @@ window.addEventListener('resize',sizePanel);
 const fname=(r,ext)=>`SoundReport_${(r.h.title||'Untitled').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_')}_${(r.h.date||'').replace(/[^\w]+/g,'-')}${r.h.roll?'_Roll'+r.h.roll.replace(/[^\w]+/g,''):''}.${ext}`;
 function csv(r){const q=v=>{v=String(v??'');return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const lines=HF.map(([k,l])=>[l,r.h[k]]);lines.push(['Comments',r.cmt||''],[]);
-  lines.push(['Scene','Take','Circled','Trk #','Notes','Abbreviations',...Array.from({length:r.ntr},(_,i)=>'Track '+(i+1)),'Logged']);
-  r.takes.forEach(t=>lines.push([t.scene,t.take,t.circ?'Y':'',t.trk,t.notes,t.tags.join(' '),...Array.from({length:r.ntr},(_,i)=>t.tr[i]||''),t.at?new Date(t.at).toLocaleTimeString():'']));
+  lines.push(['Scene','Take','Circled','Trk #','Notes','Abbreviations',...Array.from({length:ntr(r)},(_,i)=>'Track '+(i+1)),'Logged']);
+  r.takes.forEach(t=>lines.push([t.scene,t.take,t.circ?'Y':'',cnt(t),t.notes,t.tags.join(' '),...Array.from({length:ntr(r)},(_,i)=>i<cnt(t)?t.tr[i]||'':''),t.at?new Date(t.at).toLocaleTimeString():'']));
   return lines.map(l=>l.map(q).join(',')).join('\r\n')}
 function download(name,text,type){try{const b=new Blob([text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);return true}catch(e){return false}}
 async function share(name,text,type){try{const f=new File([text],name,{type});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return true}}catch(e){if(e&&e.name==='AbortError')return true}return false}
@@ -325,11 +331,11 @@ $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet'||e.target.datas
 
 function buildPrint(r){
   const ab=TAGS.slice(0,14).map(([k,l])=>`<b>${k}</b>—${l}`).join(' · ');
-  const n=r.ntr;let prev=null,rows='';
+  const n=ntr(r);let prev=null,rows='';
   r.takes.forEach(t=>{const s=t.scene!==prev?esc(t.scene):'';
     const same=(a,b)=>prev!==null&&a===b&&a!=='';const pt=r.takes[r.takes.indexOf(t)-1];
     const tags=t.tags.length?'['+t.tags.join(', ')+'] ':'';
-    rows+=`<tr><td>${s}</td><td>${t.circ?`<span class="ck">${esc(t.take)}</span>`:esc(t.take)}</td><td>${pt&&same(t.trk,pt.trk)?'〃':esc(t.trk)}</td><td>${esc(tags+t.notes)}</td>${Array.from({length:n},(_,i)=>`<td>${pt&&same(t.tr[i],pt.tr[i])?'〃':esc(t.tr[i]||'')}</td>`).join('')}</tr>`;prev=t.scene});
+    rows+=`<tr><td>${s}</td><td>${t.circ?`<span class="ck">${esc(t.take)}</span>`:esc(t.take)}</td><td>${pt&&cnt(t)===cnt(pt)?'〃':cnt(t)}</td><td>${esc(tags+t.notes)}</td>${Array.from({length:n},(_,i)=>`<td>${i>=cnt(t)?'':pt&&i<cnt(pt)&&same(t.tr[i],pt.tr[i])?'〃':esc(t.tr[i]||'')}</td>`).join('')}</tr>`;prev=t.scene});
   for(let i=r.takes.length;i<28;i++)rows+=`<tr><td></td><td></td><td></td><td></td>${'<td></td>'.repeat(n)}</tr>`;
   const h=r.h,c=(k,l)=>`<td><b>${l}:</b>${esc(h[k])}</td>`;
   $('print').innerHTML=`<h1>SOUND REPORT</h1><table class="hdr"><tr><td colspan="2"><b>Title/Prod:</b>${esc(h.title)}</td>${c('cf','CF #')}${c('sheet','Sheet #')}</tr><tr>${c('mixer','Mixer')}${c('contact','Contact')}${c('roll','Roll #')}<td></td></tr><tr>${c('recorder','Recorder')}${c('location','Location')}<td colspan="2"><b>Date/Day:</b>${esc(h.date)}</td></tr><tr>${c('sr','SR/BD')}${c('tc','Time Code')}${c('ref','Ref Level')}${c('fmt','File Format')}</tr><tr><td colspan="4"><b>Comments/Instructions:</b>${esc(r.cmt)}</td></tr></table>
