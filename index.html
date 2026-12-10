@@ -26,7 +26,7 @@ html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
 button,input,textarea,select{font:inherit;color:inherit}
 select{-webkit-appearance:none;appearance:none;padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23999' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
-.pk{display:contents}.oth{margin-top:6px}
+.pk{display:contents}.lc{display:grid;grid-template-columns:112px minmax(0,1fr);gap:8px}.oth{margin-top:6px}
 input,textarea,select{font-size:16px;background:var(--field);border:1px solid transparent;border-radius:10px;padding:10px 12px;width:100%;min-height:44px}
 input:focus,textarea:focus{outline:2px solid var(--red);outline-offset:0}
 button{min-height:44px;border:0;border-radius:12px;padding:0 16px;background:var(--field);cursor:pointer;font-weight:600}
@@ -182,7 +182,7 @@ button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 const KEY='noisery-soundreport-v1';
 const TAGS=[['SS','Second sticks'],['HS','Head slate'],['TS','Tail slate'],['NS','No slate'],['IC','Incorrectly called'],['DT','Don’t transfer'],['WT','Wild track'],['GS','Good for sound'],['NG','No good for sound'],['CN','Camera noise'],['GT','Guide track'],['BG','Background'],['WL','Wild line'],['FX','Sound F/X'],['MOS','Mit out sound']];
 const BAD=['NG','CN','DT','IC'];
-const HF=[['title','Title / Prod',1],['mixer','Mixer'],['contact','Contact'],['recorder','Recorder'],['location','Location'],['date','Date / Day'],['sr','SR / BD'],['tc','Frame rate'],['ref','Ref level'],['fmt','File format'],['cf','CF #'],['roll','Roll #'],['sheet','Sheet #']];
+const HF=[['title','Title / Prod',1],['mixer','Mixer'],['contact','Contact'],['recorder','Recorder'],['date','Date / Day'],['location','Location',1],['sr','SR / BD'],['tc','Frame rate'],['ref','Ref level'],['fmt','File format'],['cf','CF #'],['roll','Roll #'],['sheet','Sheet #']];
 const PF=[['mixer','Mixer'],['contact','Contact'],['recorder','Recorder'],['sr','SR / BD'],['tc','Frame rate'],['ref','Ref level'],['fmt','File format'],['trnames','Track contents (comma separated)']];
 const OPT={sr:['44.1k','48k','48.048k','88.2k','96k','192k'],bd:['16bit','24bit','32bit float'],
   tc:['23.976','24','25','29.97','29.97 DF','30','30 DF','47.952','48','50','59.94','59.94 DF','60'],
@@ -195,7 +195,11 @@ function readPick(e,target,after){const pk=e.target.closest('.pk');if(!pk)return
   const parts=[...pk.querySelectorAll('label')].map(lb=>{const sel=lb.querySelector('select'),inp=lb.querySelector('input');const o=sel.value==='__o';inp.classList.toggle('hide',!o);
     if(o&&e.type==='change'&&e.target===sel)inp.focus();return o?inp.value.trim():sel.value});
   target[pk.dataset.f]=parts.join(' / ');save();after&&after();return true}
-const field=(k,l,v,attr,cls)=>PICK[k]?pickHTML(k,v):`<label class="${cls||''}">${l}<input ${attr}="${k}" value="${esc(v)}"></label>`;
+function locHTML(v){const m=String(v||'').match(/^(INT\/EXT|INT|EXT)\.?\s*(.*)$/i),ie=m?m[1].toUpperCase():'',t=m?m[2]:String(v||'');
+  return `<label class="full">Location<div class="lc"><select data-ie aria-label="Interior or exterior">${['','INT','EXT','INT/EXT'].map(o=>`<option value="${o}" ${o===ie?'selected':''}>${o||'—'}</option>`).join('')}</select><input data-lt value="${esc(t)}" placeholder="Stanley Park" aria-label="Location name"></div></label>`}
+function readLoc(e,target,after){const lc=e.target.closest('.lc');if(!lc)return false;
+  target.location=[lc.querySelector('select').value,lc.querySelector('input').value.trim()].filter(Boolean).join(' ');save();after&&after();return true}
+const field=(k,l,v,attr,cls)=>k==='location'?locHTML(v):PICK[k]?pickHTML(k,v):`<label class="${cls||''}">${l}<input ${attr}="${k}" value="${esc(v)}"></label>`;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -244,7 +248,7 @@ function openReport(isNew){
   freshEntry();renderTakes();sumHead();window.scrollTo(0,0);
 }
 function sumHead(){const r=R();$('rTitle').textContent=r.h.title||'Untitled';$('hdSum').textContent=[r.h.date,r.h.roll&&'Roll '+r.h.roll,r.h.tc&&r.h.tc+' fps'].filter(Boolean).join(' · ')}
-['input','change'].forEach(t=>$('hdGrid').addEventListener(t,e=>{if(readPick(e,R().h,sumHead))return;const k=e.target.dataset.h;if(k){R().h[k]=e.target.value;save();sumHead()}}));
+['input','change'].forEach(t=>$('hdGrid').addEventListener(t,e=>{if(readPick(e,R().h,sumHead)||readLoc(e,R().h,sumHead))return;const k=e.target.dataset.h;if(k){R().h[k]=e.target.value;save();sumHead()}}));
 $('cmt').oninput=e=>{R().cmt=e.target.value;save()};
 $('ntr').oninput=e=>{const n=Math.min(16,Math.max(1,+e.target.value||1));R().ntr=n;save();if(E)E.tr.length=n;drawTracks();renderTakes()};
 $('backBtn').onclick=()=>{S.cur=null;save();$('report').classList.add('hide');$('home').classList.remove('hide');renderHome();window.scrollTo(0,0)};
